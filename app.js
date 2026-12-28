@@ -222,7 +222,7 @@ function showConnect(err){
   $('#app').classList.add('hidden');
   const prev=readCfg()||{};
   const cs=$('#connectScreen'); cs.classList.remove('hidden'); cs.innerHTML='';
-  const token=h('input',{type:'password',id:'cToken',placeholder:'github_pat_… or ghp_…',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
+  const token=h('input',{type:'password',id:'cToken',placeholder:'ghp_… paste the token',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
   const owner=h('input',{type:'text',id:'cOwner',value:prev.owner||'mayurmarketing',autocapitalize:'off',spellcheck:'false'});
   const repo=h('input',{type:'text',id:'cRepo',value:prev.repo||'notes-vault',autocapitalize:'off',spellcheck:'false'});
   const branch=h('input',{type:'text',id:'cBranch',value:prev.branch||'main',autocapitalize:'off',spellcheck:'false'});
@@ -237,20 +237,24 @@ function showConnect(err){
   const tokenUrl='https://github.com/settings/tokens/new?scopes=repo&description=Slate%20notes';
   cs.append(h('div',{class:'connect-card'},
     h('h1',{text:'Slate'}),
-    h('p',{class:'sub',text:'Your notes, in your own private GitHub repo. Nothing is stored on this site.'}),
+    h('p',{class:'sub',text:'Your notes live in your own private GitHub repo. This site stores nothing.'}),
+    h('a',{class:'connect-primary',href:tokenUrl,target:'_blank',rel:'noopener',text:'1 · Create a token on GitHub'}),
+    h('div',{class:'connect-step',text:'2 · Paste it here, once per device'}),
     h('div',{class:'field'},h('label',{text:'Personal access token'}),token),
-    h('div',{class:'field'},h('label',{text:'Owner'}),owner),
-    h('div',{class:'field'},h('label',{text:'Private repo'}),repo),
-    h('div',{class:'field'},h('label',{text:'Branch'}),branch),
     h('div',{class:'connect-actions'},btn),
     errBox,
     h('details',{class:'connect-help'},
-      h('summary',{text:'Where do I get the token?'}),
+      h('summary',{text:'Vault settings (owner, repo, branch)'}),
+      h('div',{class:'field'},h('label',{text:'Owner'}),owner),
+      h('div',{class:'field'},h('label',{text:'Private repo'}),repo),
+      h('div',{class:'field'},h('label',{text:'Branch'}),branch)),
+    h('details',{class:'connect-help'},
+      h('summary',{text:'Where does the token come from?'}),
       h('ol',{},
-        h('li',{},'Tap ',h('a',{href:tokenUrl,target:'_blank',rel:'noopener',text:'create a token'}),' (opens GitHub).'),
-        h('li',{text:'Name it Slate, set an expiry you are fine with, tick the "repo" box, and press Generate token.'}),
-        h('li',{text:'Copy the token it shows once, paste it above, and press Connect.'}),
-        h('li',{text:'The token stays in this browser on this device. Repeat on your other devices.'})))));
+        h('li',{text:'Tap the button above. GitHub opens with the token already named Slate.'}),
+        h('li',{text:'Keep the "repo" scope ticked, pick an expiry, press Generate token.'}),
+        h('li',{text:'Copy the token it shows once, paste it above, press Connect.'}),
+        h('li',{text:'It stays in this browser only. Repeat on your other devices.'})))));
   setTimeout(()=>{ if(!prev.token) token.focus(); },50);
 }
 
@@ -270,6 +274,7 @@ async function connect(cfg){
 async function syncAll(){
   if(!S.cfg) return;
   setSaveState('Loading…');
+  if(!S.notes.size) renderSkeleton();
   try{
     let tree;
     try{ tree=await gh(repoPath()+'/git/trees/'+encodeURIComponent(S.cfg.branch)+'?recursive=1'); }
@@ -341,7 +346,7 @@ async function flushSaves(){
       }
     }
   }
-  setSaveState(S.dirty.size?'Unsaved':'Saved');
+  setSaveState(S.dirty.size?'Unsaved':'Saved ✓');
 }
 
 async function createNote(path,initial){
@@ -404,11 +409,32 @@ function route(fromSync){
   const raw=location.hash.replace(/^#\/?/,'');
   const hash=decodeURIComponent(raw);
   if(hash==='graph'){ renderGraph(); return; }
-  if(hash.indexOf('tag/')===0){ S.tagFilter=hash.slice(4); renderSidebar(); if(S.current) renderSidebar(); toast('#'+S.tagFilter); return; }
+  if(hash.indexOf('tag/')===0){ renderTagView(hash.slice(4)); return; }
   if(hash&&S.notes.has(hash)){ openNote(hash); return; }
   const first=(S.current&&S.notes.has(S.current))?S.current:defaultNote();
   if(first) openNote(first);
   else renderEmpty();
+}
+
+function renderTagView(tag){
+  S.pane='tag'; S.tagFilter=tag; S.canvas=null;
+  const paths=Array.from(S.index.tags.get(tag)||[]).sort();
+  const main=$('#main'); main.innerHTML='';
+  const head=h('div',{class:'note-head'},
+    h('div',{class:'note-titles'},
+      h('h1',{class:'note-title',text:'#'+tag}),
+      h('div',{class:'note-path',text:paths.length+(paths.length===1?' note':' notes')})),
+    h('div',{class:'note-actions'},
+      h('button',{class:'btn small ghost',text:'Back',onclick:()=>{ if(S.current&&S.notes.has(S.current)) go(S.current); else location.hash=''; }})));
+  const body=h('div',{class:'note-body'});
+  const art=h('div',{class:'md'});
+  if(!paths.length) art.append(h('div',{class:'empty',text:'No notes carry this tag yet.'}));
+  for(const p of paths){
+    const t=(S.notes.get(p)||{}).text||'';
+    art.append(h('a',{class:'bl-item',href:'#/'+encodeURIComponent(p)},
+      h('span',{text:titleOf(p)}), h('span',{class:'bl-ctx',text:firstLine(t)})));
+  }
+  body.append(art); main.append(head,body); markActive();
 }
 
 function openNote(path){
@@ -446,18 +472,21 @@ function renderTopbar(){
 
 function openMenu(){
   const item=(label,fn)=>h('button',{class:'btn ghost',style:'width:100%;text-align:left;margin-bottom:6px',text:label,onclick:()=>{closeModal();fn();}});
+  const dark=document.documentElement.getAttribute('data-theme')!=='light';
   modal(h('div',{class:'modal'},
     h('h2',{text:'Vault'}),
     h('p',{class:'empty',text:(S.cfg?S.cfg.owner+'/'+S.cfg.repo:'')+' · '+S.notes.size+' notes'}),
     item('New note',()=>newNoteDialog('md')),
     item('New canvas (map or tree)',()=>newNoteDialog('canvas')),
+    item(dark?'Switch to light theme':'Switch to dark theme',()=>{ setTheme(dark?'light':'dark'); openMenu(); }),
     item('Sync now',()=>syncAll()),
     item('Sign out of this device',async()=>{
       const ok=await confirmDialog('Sign out','The token is removed from this browser. Your notes stay in your GitHub repo.','Sign out',true);
       if(!ok) return;
       try{ localStorage.removeItem(CFG_KEY); localStorage.removeItem(CACHE_KEY); }catch(e){}
-      S.cfg=null; S.notes=new Map(); showConnect();
+      S.cfg=null; S.notes=new Map(); S.current=null; showConnect();
     }),
+    h('p',{class:'empty',style:'margin:10px 0 0;font-size:12px',text:'Shortcuts: ⌘K search · ⌘E read/edit · ⌘S save'}),
     h('div',{class:'row'},h('button',{class:'btn ghost',text:'Close',onclick:closeModal}))));
 }
 
@@ -566,26 +595,52 @@ function renderNote(){
   const head=h('div',{class:'note-head'},
     h('div',{class:'note-titles'},
       h('h1',{class:'note-title',text:titleOf(path)}),
-      h('div',{class:'note-path',text:path})),
+      h('div',{class:'note-path',text:path+' · '+wordCount(n.text)+' words'})),
     h('div',{class:'note-actions'},
       h('button',{class:'btn small'+(S.view==='edit'?' primary':''),text:S.view==='edit'?'Done':'Edit',onclick:toggleEdit}),
       h('button',{class:'btn small ghost',text:'⋯',onclick:noteMenu})));
   const body=h('div',{class:'note-body'});
   if(S.view==='edit'){
+    body.classList.add('editing');
     const ta=h('textarea',{class:'editor',spellcheck:'false',autocorrect:'off',autocapitalize:'off'});
     ta.value=n.text||'';
-    ta.addEventListener('input',()=>{ n.text=ta.value; queueSave(path); });
-    ta.addEventListener('blur',()=>flushSaves());
-    ta.addEventListener('keydown',e=>{
-      if(e.key==='Tab'){ e.preventDefault(); const s=ta.selectionStart; ta.setRangeText('  ',s,ta.selectionEnd,'end'); ta.dispatchEvent(new Event('input')); }
+    const bar=h('div',{class:'suggest hidden'});
+    const wide=window.innerWidth>980;
+    let pv=null, pvTimer=null;
+    const paintPreview=()=>{ if(pv) pv.innerHTML=renderMarkdown(n.text); };
+    ta.addEventListener('input',()=>{
+      n.text=ta.value; queueSave(path);
+      updateSuggest(ta,bar);
+      if(pv){ clearTimeout(pvTimer); pvTimer=setTimeout(paintPreview,220); }
     });
-    body.append(editorToolbar(ta),ta);
+    ta.addEventListener('keydown',e=>{
+      if(handleSuggestKey(e,ta,bar)) return;
+      if(e.key==='Tab'){
+        e.preventDefault(); const st=ta.selectionStart;
+        ta.setRangeText('  ',st,ta.selectionEnd,'end'); ta.dispatchEvent(new Event('input')); return;
+      }
+      if(e.key==='Enter'&&!e.shiftKey){ maybeContinueList(e,ta); }
+    });
+    ta.addEventListener('blur',()=>flushSaves());
+    ta.addEventListener('click',()=>updateSuggest(ta,bar));
+    const tb=editorToolbar(ta);
+    if(wide){
+      pv=h('div',{class:'split-preview md'});
+      body.append(h('div',{class:'split'},h('div',{class:'split-edit'},tb,bar,ta),pv));
+      paintPreview();
+    }else{
+      body.append(tb,bar,ta);
+    }
     main.append(head,body);
     setTimeout(()=>ta.focus(),10);
   }else{
     const art=h('article',{class:'md'});
     art.innerHTML=renderMarkdown(n.text);
+    Array.from(art.querySelectorAll('input[type=checkbox]')).forEach(c=>{ c.disabled=false; });
     art.append(backlinksPanel(path));
+    art.addEventListener('change',e=>{
+      if(e.target&&e.target.matches&&e.target.matches('input[type=checkbox]')) toggleTask(path,e.target);
+    });
     body.append(art);
     main.append(head,body);
   }
@@ -597,6 +652,97 @@ function toggleEdit(){
   if(S.view==='edit'){ flushSaves(); buildIndex(); renderSidebar(); S.view='read'; }
   else S.view='edit';
   renderNote();
+}
+
+
+function wordCount(t){ const m=String(t||'').trim().match(/\S+/g); return m?m.length:0; }
+function firstLine(t){ const l=String(t||'').split('\n').find(x=>x.trim()&&!x.trim().startsWith('#')); return (l||'').trim().slice(0,120); }
+
+let suggestState={items:[],sel:0,start:0};
+function updateSuggest(ta,bar){
+  const before=ta.value.slice(0,ta.selectionStart);
+  const m=before.match(/\[\[([^\[\]\n]*)$/);
+  if(!m){ bar.classList.add('hidden'); bar.innerHTML=''; suggestState.items=[]; return; }
+  const q=m[1].toLowerCase();
+  const items=[];
+  for(const p of S.notes.keys()){
+    if(!/\.md$/i.test(p)) continue;
+    const t=titleOf(p);
+    if(!q||t.toLowerCase().includes(q)) items.push({title:t,path:p});
+    if(items.length>=8) break;
+  }
+  suggestState={items:items,sel:0,start:ta.selectionStart-m[0].length};
+  bar.innerHTML='';
+  if(!items.length){ bar.classList.add('hidden'); return; }
+  items.forEach((it,i)=>{
+    bar.append(h('button',{class:i===0?'sel':'',text:it.title,
+      onmousedown:e=>{ e.preventDefault(); insertSuggest(ta,bar,i); }}));
+  });
+  bar.classList.remove('hidden');
+}
+function insertSuggest(ta,bar,idx){
+  const it=suggestState.items[idx]; if(!it) return;
+  const caret=ta.selectionStart, text=ta.value, start=suggestState.start;
+  const insert='[['+it.title+']]';
+  ta.value=text.slice(0,start)+insert+text.slice(caret);
+  const pos=start+insert.length;
+  ta.setSelectionRange(pos,pos);
+  bar.classList.add('hidden'); suggestState.items=[];
+  ta.dispatchEvent(new Event('input')); ta.focus();
+}
+function handleSuggestKey(e,ta,bar){
+  if(bar.classList.contains('hidden')||!suggestState.items.length) return false;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const n=suggestState.items.length;
+    suggestState.sel=(suggestState.sel+(e.key==='ArrowDown'?1:-1)+n)%n;
+    Array.from(bar.children).forEach((b,i)=>b.classList.toggle('sel',i===suggestState.sel));
+    return true;
+  }
+  if(e.key==='Enter'||e.key==='Tab'){ e.preventDefault(); insertSuggest(ta,bar,suggestState.sel); return true; }
+  if(e.key==='Escape'){ bar.classList.add('hidden'); return true; }
+  return false;
+}
+function maybeContinueList(e,ta){
+  const v=ta.value, st=ta.selectionStart;
+  const lineStart=v.lastIndexOf('\n',st-1)+1;
+  const line=v.slice(lineStart,st);
+  const m=line.match(/^(\s*)(- \[[ xX]\] |[-*+] |\d+\. )(.*)$/);
+  if(!m) return;
+  if(!m[3].trim()){
+    e.preventDefault();
+    ta.value=v.slice(0,lineStart)+v.slice(st);
+    ta.setSelectionRange(lineStart,lineStart);
+    ta.dispatchEvent(new Event('input'));
+    return;
+  }
+  e.preventDefault();
+  let next=m[1]+m[2];
+  if(/^\d+\. $/.test(m[2])) next=m[1]+(parseInt(m[2],10)+1)+'. ';
+  if(/^- \[[ xX]\] $/.test(m[2])) next=m[1]+'- [ ] ';
+  const ins='\n'+next;
+  ta.value=v.slice(0,st)+ins+v.slice(st);
+  ta.setSelectionRange(st+ins.length,st+ins.length);
+  ta.dispatchEvent(new Event('input'));
+}
+function toggleTask(path,box){
+  const n=S.notes.get(path); if(!n) return;
+  const all=Array.from(document.querySelectorAll('#main .md input[type=checkbox]'));
+  const idx=all.indexOf(box); if(idx<0) return;
+  let i=0;
+  n.text=String(n.text||'').replace(/^(\s*[-*+] )\[([ xX])\]/gm,(m,pre)=>{
+    if(i++===idx) return pre+(box.checked?'[x]':'[ ]');
+    return m;
+  });
+  queueSave(path);
+  setSaveState('Saving…');
+}
+function setTheme(t){
+  try{
+    if(t==='light') document.documentElement.setAttribute('data-theme','light');
+    else document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('slate.theme',t);
+  }catch(e){}
 }
 
 function editorToolbar(ta){
@@ -655,6 +801,14 @@ function backlinksPanel(path){
       h('span',{class:'bl-ctx',text:contextFor(n?n.text:'',path)})));
   }
   return wrap;
+}
+
+function renderSkeleton(){
+  const main=$('#main'); if(!main) return;
+  main.innerHTML='';
+  const box=h('div',{class:'skeleton'});
+  for(const w of [55,92,84,88,60,90,72,40]) box.append(h('div',{class:'sk-line',style:'width:'+w+'%'}));
+  main.append(box);
 }
 
 function renderEmpty(){
@@ -1161,6 +1315,8 @@ function boot(){
       if(ok) createNote(name.indexOf('/')>=0?name:(name+'.md'));
     });
   });
+  try{ if(!localStorage.getItem('slate.theme')) setTheme('dark'); }catch(e){}
+  window.__slate=S;
   const cfg=readCfg();
   if(cfg&&cfg.token){ S.cfg=cfg; showApp(); syncAll(); }
   else showConnect();
