@@ -271,18 +271,40 @@ async function connect(cfg){
 }
 
 /* ---------------- sync ---------------- */
+function hashTarget(){
+  const h=decodeURIComponent(location.hash.replace(/^#\/?/,''));
+  if(!h||h==='graph'||h.indexOf('tag/')===0) return null;
+  return h;
+}
+
 async function syncAll(){
   if(!S.cfg) return;
   setSaveState('Loading…');
   if(!S.notes.size) renderSkeleton();
+  let painted=false;
   try{
     let tree;
     try{ tree=await gh(repoPath()+'/git/trees/'+encodeURIComponent(S.cfg.branch)+'?recursive=1'); }
     catch(e){ if(e.status===404) tree={tree:[]}; else throw e; }
-    const blobs=(tree.tree||[]).filter(e=>e.type==='blob'&&/\.(md|markdown|canvas)$/i.test(e.path)&&e.path.indexOf('node_modules/')!==0);
+    const blobs=(tree.tree||[]).filter(e=>e.type==='blob'&&/\.(md|markdown|canvas)$/i.test(e.path));
     const cache=readCache();
     const need=blobs.filter(b=>!(cache.files[b.path]&&cache.files[b.path].sha===b.sha&&!S.dirty.has(b.path)));
-    const fetched=await mapLimit(need,6,async b=>{
+
+    /* paint the note the URL points at before anything else */
+    const target=hashTarget();
+    const first=target?need.find(b=>b.path===target):null;
+    if(first){
+      try{
+        const text=await gh(repoPath()+'/contents/'+encPath(first.path)+'?ref='+encodeURIComponent(S.cfg.branch),{raw:true});
+        S.notes.set(first.path,{path:first.path,sha:first.sha,text:text});
+        buildIndex(); renderTopbar(); renderSidebar();
+        S.current=first.path; openNote(first.path);
+        painted=true;
+      }catch(e){}
+    }
+
+    const rest=need.filter(b=>!first||b.path!==first.path);
+    const fetched=await mapLimit(rest,8,async b=>{
       const text=await gh(repoPath()+'/contents/'+encPath(b.path)+'?ref='+encodeURIComponent(S.cfg.branch),{raw:true});
       return {path:b.path,sha:b.sha,text:text};
     });
@@ -293,11 +315,13 @@ async function syncAll(){
     }
     for(const f of fetched) if(f) next.set(f.path,f);
     for(const p of S.dirty){ const old=S.notes.get(p); if(old) next.set(p,old); }
+    if(painted&&S.notes.has(first.path)&&!next.has(first.path)) next.set(first.path,S.notes.get(first.path));
     S.notes=next;
     buildIndex(); writeCache(blobs);
     renderTopbar(); renderSidebar();
-    if(!S.current||!S.notes.has(S.current)) S.current=defaultNote();
-    route(true);
+    const cur=(S.current&&S.notes.has(S.current))?S.current:defaultNote();
+    if(cur&&!painted){ S.current=cur; route(true); }
+    else if(cur){ S.current=cur; markActive(); }
     setSaveState(S.dirty.size?'Unsaved':'Synced');
   }catch(e){
     setSaveState('Offline');
