@@ -141,6 +141,7 @@ function renderMarkdown(text,depth){
   const codes=[],embeds=[];
   let src=String(text||'');
   src=src.replace(/```[\s\S]*?```/g,m=>{codes.push(m);return '\u0000C'+(codes.length-1)+'\u0000';});
+  src=src.replace(/`([^`\n]+)`/g,(m,inner)=>'`'+inner.replace(/\[\[/g,'[\u200b[').replace(/#(?=[A-Za-z])/g,'#\u200b')+'`');
   src=src.replace(/!\[\[([^\]]+)\]\]/g,(m,inner)=>{
     const parts=inner.split('|');
     const tgt=parts[0].split('#')[0].trim();
