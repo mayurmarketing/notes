@@ -437,9 +437,12 @@ function route(fromSync){
   if(hash==='graph'){ renderGraph(); return; }
   if(hash.indexOf('tag/')===0){ renderTagView(hash.slice(4)); return; }
   if(hash&&S.notes.has(hash)){ openNote(hash); return; }
-  const first=(S.current&&S.notes.has(S.current))?S.current:defaultNote();
-  if(first) openNote(first);
-  else renderEmpty();
+  const first=defaultNote();
+  if(first){
+    openNote(first);
+    /* keep the URL naming the open note, so the browser back gesture has an entry to return to */
+    if(!hash){ try{ history.replaceState(null,'','#/'+encodeURIComponent(first)); }catch(e){} }
+  } else renderEmpty();
 }
 
 function renderTagView(tag){
