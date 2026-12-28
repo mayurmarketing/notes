@@ -851,7 +851,7 @@ function noteMenu(){
   modal(h('div',{class:'modal'},
     h('h2',{text:titleOf(path)}),
     h('p',{class:'empty',text:path}),
-    item(S.view==='edit'?'Read mode':'Edit mode',toggleEdit),
+    /(\.canvas)$/i.test(path)?null:item(S.view==='edit'?'Read mode':'Edit mode',toggleEdit),
     item('Rename or move',()=>renameNote(path)),
     item('Delete',()=>deleteNote(path)),
     h('div',{class:'row'},h('button',{class:'btn ghost',text:'Close',onclick:closeModal}))));
