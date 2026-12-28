@@ -358,7 +358,9 @@ async function createNote(path,initial){
   try{
     const sha=await putFile(path,text,null);
     S.notes.set(path,{path,text,sha});
-    buildIndex(); renderSidebar(); go(path);
+    buildIndex(); renderSidebar();
+    if(/\.md$/i.test(path)) S.view='edit';
+    go(path);
     toast('Created '+titleOf(path));
   }catch(e){ toast('Could not create: '+connectErrorText(e),4500); }
 }
@@ -582,7 +584,7 @@ function renderTreeNodes(node,depth,out){
     out.append(det);
   }
   for(const f of files){
-    out.append(h('a',{class:'tree-file'+(f.path===S.current?' active':''),href:'#/'+encodeURIComponent(f.path),title:f.path},
+    out.append(h('a',{class:'tree-file'+(f.path===S.current?' active':''),href:'#/'+encodeURIComponent(f.path),title:f.path,onclick:()=>{ if(isMobile()) toggleSidebar(false); }},
       h('span',{class:'ico',text:/\.canvas$/i.test(f.name)?'◫':'▤'}),
       h('span',{class:'tree-label',text:f.name.replace(/\.(md|markdown|canvas)$/i,'')})));
   }
