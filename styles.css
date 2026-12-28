@@ -184,3 +184,29 @@ a{color:var(--accent);text-decoration:none}
   .canvas-tools .btn{padding:5px 7px;font-size:12px}
   .modal-root{padding:8vh 10px 10px}
 }
+
+/* ---- split view, suggestions, light theme, polish ---- */
+.note-body.editing{overflow:hidden;display:flex;flex-direction:column}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr}
+.split-edit{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.split-preview{min-height:0;overflow-y:auto}
+.split-preview .md{padding:18px 22px 30vh;max-width:none}
+.toolbar{position:sticky;top:0;z-index:3}
+.suggest{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:var(--bg3);border-bottom:1px solid var(--line);flex:none;scrollbar-width:none}
+.suggest::-webkit-scrollbar{display:none}
+.suggest button{flex:none;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:5px 9px;font-size:12.5px;cursor:pointer}
+.suggest button.sel{border-color:var(--accent2);background:rgba(139,124,246,.18)}
+html[data-theme=light]{--bg:#fbfbf8;--bg2:#f3f3ee;--bg3:#e9e9e2;--bg4:#dedeD6;--line:#d9d9d1;--text:#23232a;--dim:#5f6066;--dim2:#8b8c93;--accent:#6d4df0;--accent2:#6d4df0;--tag:#0e7490;--warn:#b91c1c;--ok:#15803d}
+html[data-theme=light] .cnode{box-shadow:0 4px 14px rgba(0,0,0,.09)}
+html[data-theme=light] .modal-root{background:rgba(20,20,30,.35)}
+html[data-theme=light] .toast{background:#2b2b33;color:#fff}
+html[data-theme=light] .md pre{background:#f6f6f1}
+html[data-theme=light] .md th{background:#f3f3ee}
+.skeleton{padding:26px 20px;max-width:760px;margin:0 auto}
+.sk-line{height:12px;border-radius:6px;background:var(--bg3);margin-bottom:12px;animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+.empty-state{max-width:520px;margin:8vh auto;text-align:center;padding:0 20px}
+.empty-state h2{font-size:18px;margin:0 0 8px}
+.empty-state p{color:var(--dim);font-size:14px;margin:0 0 18px}
+.connect-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;background:var(--accent2);color:#fff;border-radius:9px;padding:12px 14px;font-weight:600;font-size:15px;margin-bottom:14px}
+.connect-step{font-size:12px;color:var(--dim2);margin:0 0 8px;letter-spacing:.2px;text-transform:uppercase}
