@@ -812,7 +812,14 @@ function contextFor(text,path){
   const base=titleOf(path);
   const lines=String(text||'').split('\n');
   for(const line of lines){
-    if(line.indexOf('[[')>=0&&line.toLowerCase().indexOf(base.toLowerCase())>=0) return line.trim().slice(0,110);
+    if(line.indexOf('[[')>=0&&line.toLowerCase().indexOf(base.toLowerCase())>=0){
+      return line.trim()
+        .replace(/^(?:[-*+]\s+|\d+\.\s+|>\s*|#+\s*)+/,'')
+        .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2')
+        .replace(/\[\[([^\]]+)\]\]/g,'$1')
+        .replace(/[*_`]/g,'')
+        .trim().slice(0,110);
+    }
   }
   return '';
 }
