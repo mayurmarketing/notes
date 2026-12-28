@@ -1092,15 +1092,38 @@ function renderCanvasNodes(){
 
 function bindCanvasEvents(vp){
   const c=S.canvas;
+  const pts=new Map();
+  let pinch=null;
+  function dist(){ const a=Array.from(pts.values()); return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); }
+  function mid(){ const a=Array.from(pts.values()); const r=vp.getBoundingClientRect(); return {x:(a[0].x+a[1].x)/2-r.left,y:(a[0].y+a[1].y)/2-r.top}; }
   vp.addEventListener('pointerdown',e=>{
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){ pinch={d:dist(),scale:c.scale,m:mid()}; return; }
+    if(pts.size>2) return;
     if(e.target.closest('.cnode')) return;
     if(e.button&&e.button!==0) return;
     const start={x:e.clientX,y:e.clientY,tx:c.tx,ty:c.ty};
     vp.style.cursor='grabbing';
-    const move=ev=>{ c.tx=start.tx+(ev.clientX-start.x); c.ty=start.ty+(ev.clientY-start.y); applyCanvasTransform(); };
+    const move=ev=>{
+      if(pinch) return;
+      c.tx=start.tx+(ev.clientX-start.x); c.ty=start.ty+(ev.clientY-start.y); applyCanvasTransform();
+    };
     const up=()=>{ vp.style.cursor=''; window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); };
     window.addEventListener('pointermove',move); window.addEventListener('pointerup',up);
   });
+  vp.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&pts.size>=2){
+      const d=dist(); if(!pinch.d) return;
+      const f=d/pinch.d; const ns=Math.min(2.5,Math.max(.25,pinch.scale*f)); const k=ns/c.scale;
+      c.tx=pinch.m.x-(pinch.m.x-c.tx)*k; c.ty=pinch.m.y-(pinch.m.y-c.ty)*k; c.scale=ns;
+      applyCanvasTransform();
+    }
+  });
+  const drop=e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch=null; };
+  vp.addEventListener('pointerup',drop);
+  vp.addEventListener('pointercancel',drop);
   vp.addEventListener('wheel',e=>{
     e.preventDefault();
     const r=vp.getBoundingClientRect();
