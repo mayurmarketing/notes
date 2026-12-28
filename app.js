@@ -396,7 +396,7 @@ async function deleteNote(path){
   try{
     await gh(repoPath()+'/contents/'+encPath(path),{method:'DELETE',body:{message:'Delete '+path,sha:n.sha,branch:S.cfg.branch}});
     S.notes.delete(path); S.dirty.delete(path); buildIndex(); renderSidebar();
-    S.current=defaultNote(); route(true); toast('Deleted');
+    S.view='read'; S.current=defaultNote(); route(true); toast('Deleted');
   }catch(e){ toast('Delete failed: '+connectErrorText(e),4500); }
 }
 
@@ -636,6 +636,8 @@ function renderNote(){
     const paintPreview=()=>{ if(pv) pv.innerHTML=renderMarkdown(n.text); };
     ta.addEventListener('input',()=>{
       n.text=ta.value; queueSave(path);
+      const pc=document.querySelector('#main .note-path');
+      if(pc) pc.textContent=path+' · '+wordCount(ta.value)+' words';
       updateSuggest(ta,bar);
       if(pv){ clearTimeout(pvTimer); pvTimer=setTimeout(paintPreview,220); }
     });
