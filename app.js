@@ -983,7 +983,7 @@ function renderCanvas(){
     h('button',{class:'btn small',text:'+',onclick:()=>zoomCenter(1.2)}));
   const hint=h('div',{class:'canvas-hint',text:'Drag cards · tap a card twice to edit text · drag background to pan · pinch/scroll to zoom'});
   main.append(head,h('div',{class:'canvas-wrap'},vp,tools,hint));
-  applyCanvasTransform(); renderCanvasNodes(); bindCanvasEvents(vp);
+  applyCanvasTransform(); renderCanvasNodes(); bindCanvasEvents(vp); fitCanvas();
   markActive();
 }
 
